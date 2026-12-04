@@ -13,16 +13,14 @@ import java.util.Objects;
  * <p>Demonstrates strict encapsulation, constructor overloading via {@code this(...)},
  * defensive validation, and controlled mutators.
  */
-public class User {
+public class User extends BaseEntity implements RolePrincipal {
 
-    private final long id;
     private String fullName;
     private String email;
     private String phone;
     private String department;
     private UserRole role;
     private boolean active;
-    private final LocalDateTime createdAt;
 
     /**
      * Convenience constructor for creating a new active user with the default department.
@@ -43,14 +41,13 @@ public class User {
             UserRole role,
             boolean active,
             LocalDateTime createdAt) {
-        this.id = ValidationSupport.requirePositiveId(id, "userId");
+        super(id, "userId", createdAt);
         this.fullName = ValidationSupport.requireNonBlank(fullName, "fullName", Constants.MAX_NAME_LENGTH);
         this.email = ValidationSupport.requireValidEmail(email);
         this.phone = ValidationSupport.requireValidPhone(phone);
         this.department = normalizeDepartment(department);
         this.role = ValidationSupport.requireNonNullValue(role, "role");
         this.active = active;
-        this.createdAt = ValidationSupport.requireNonNullValue(createdAt, "createdAt");
     }
 
     private String normalizeDepartment(String department) {
@@ -60,10 +57,7 @@ public class User {
         return ValidationSupport.requireNonBlank(department, "department", Constants.MAX_NAME_LENGTH);
     }
 
-    public long getId() {
-        return id;
-    }
-
+    @Override
     public String getFullName() {
         return fullName;
     }
@@ -80,41 +74,55 @@ public class User {
         return department;
     }
 
+    @Override
     public UserRole getRole() {
         return role;
     }
 
+    @Override
     public boolean isActive() {
         return active;
-    }
-
-    public LocalDateTime getCreatedAt() {
-        return createdAt;
     }
 
     public void updateContactDetails(String newPhone, String newDepartment) {
         this.phone = ValidationSupport.requireValidPhone(newPhone);
         this.department = normalizeDepartment(newDepartment);
+        markUpdated();
     }
 
     public void rename(String newFullName) {
         this.fullName = ValidationSupport.requireNonBlank(newFullName, "fullName", Constants.MAX_NAME_LENGTH);
+        markUpdated();
     }
 
     public void changeRole(UserRole newRole) {
         this.role = ValidationSupport.requireNonNullValue(newRole, "role");
+        markUpdated();
     }
 
     public void activate() {
         this.active = true;
+        markUpdated();
     }
 
     public void deactivate() {
         this.active = false;
+        markUpdated();
     }
 
+    @Override
     public boolean canViewUnmaskedVisitorPii() {
         return active && role.canAccessFullPii();
+    }
+
+    @Override
+    public String getAllowedOperationsSummary() {
+        return "Standard " + role.getDisplayName() + " permissions";
+    }
+
+    @Override
+    public String entitySummary() {
+        return "User#" + getId() + " (" + fullName + ", role=" + role + ", active=" + active + ")";
     }
 
     @Override
@@ -122,20 +130,20 @@ public class User {
         if (this == o) {
             return true;
         }
-        if (!(o instanceof User other)) {
+        if (!(o instanceof User other) || !super.equals(o)) {
             return false;
         }
-        return id == other.id && Objects.equals(email, other.email);
+        return Objects.equals(email, other.email);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(id, email);
+        return Objects.hash(super.hashCode(), email);
     }
 
     @Override
     public String toString() {
-        return "User{id=" + id
+        return "User{id=" + getId()
                 + ", fullName='" + fullName + '\''
                 + ", role=" + role
                 + ", department='" + department + '\''

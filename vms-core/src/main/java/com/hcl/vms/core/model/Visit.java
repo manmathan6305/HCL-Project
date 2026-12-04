@@ -7,16 +7,14 @@ import com.hcl.vms.core.util.ValidationSupport;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.Objects;
 
 /**
  * Represents a scheduled or walk-in visit request linking a {@link Visitor} to a Host {@link User}.
  *
  * <p>Enforces time-window invariants, visit lifecycle state transitions, and overstay checks.
  */
-public class Visit {
+public class Visit extends BaseEntity {
 
-    private final long id;
     private final long visitorId;
     private final long hostUserId;
     private String purpose;
@@ -27,7 +25,6 @@ public class Visit {
     private LocalDateTime checkedInAt;
     private LocalDateTime checkedOutAt;
     private final long createdByUserId;
-    private final LocalDateTime createdAt;
 
     /**
      * Convenience constructor creating a new {@code PENDING} visit request.
@@ -72,7 +69,7 @@ public class Visit {
             LocalDateTime checkedOutAt,
             long createdByUserId,
             LocalDateTime createdAt) {
-        this.id = ValidationSupport.requirePositiveId(id, "visitId");
+        super(id, "visitId", createdAt);
         this.visitorId = ValidationSupport.requirePositiveId(visitorId, "visitorId");
         this.hostUserId = ValidationSupport.requirePositiveId(hostUserId, "hostUserId");
         this.purpose = ValidationSupport.requireNonBlank(purpose, "purpose", Constants.MAX_PURPOSE_LENGTH);
@@ -84,7 +81,6 @@ public class Visit {
         this.checkedInAt = checkedInAt;
         this.checkedOutAt = checkedOutAt;
         this.createdByUserId = ValidationSupport.requirePositiveId(createdByUserId, "createdByUserId");
-        this.createdAt = ValidationSupport.requireNonNullValue(createdAt, "createdAt");
     }
 
     private void validateTimeWindow(LocalDateTime start, LocalDateTime end) {
@@ -103,10 +99,6 @@ public class Visit {
             throw new IllegalArgumentException(
                     "Visit window must not exceed " + Constants.MAX_VISIT_DURATION_HOURS + " hours");
         }
-    }
-
-    public long getId() {
-        return id;
     }
 
     public long getVisitorId() {
@@ -147,10 +139,6 @@ public class Visit {
 
     public long getCreatedByUserId() {
         return createdByUserId;
-    }
-
-    public LocalDateTime getCreatedAt() {
-        return createdAt;
     }
 
     public long getDurationMinutes() {
@@ -196,6 +184,7 @@ public class Visit {
         validateTimeWindow(newStart, newEnd);
         this.scheduledStart = newStart;
         this.scheduledEnd = newEnd;
+        markUpdated();
     }
 
     public void approve() {
@@ -233,6 +222,7 @@ public class Visit {
         if ((status == VisitStatus.PENDING || status == VisitStatus.APPROVED)
                 && referenceTime.isAfter(scheduledEnd)) {
             this.status = VisitStatus.EXPIRED;
+            markUpdated();
             return true;
         }
         return false;
@@ -244,27 +234,28 @@ public class Visit {
                     "Invalid visit transition from " + status + " to " + nextStatus);
         }
         this.status = nextStatus;
+        markUpdated();
+    }
+
+    @Override
+    public String entitySummary() {
+        return "Visit#" + getId() + " (" + visitType + ", status=" + status
+                + ", visitorId=" + visitorId + ", hostUserId=" + hostUserId + ")";
     }
 
     @Override
     public boolean equals(Object o) {
-        if (this == o) {
-            return true;
-        }
-        if (!(o instanceof Visit other)) {
-            return false;
-        }
-        return id == other.id;
+        return super.equals(o);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(id);
+        return super.hashCode();
     }
 
     @Override
     public String toString() {
-        return "Visit{id=" + id
+        return "Visit{id=" + getId()
                 + ", visitorId=" + visitorId
                 + ", hostUserId=" + hostUserId
                 + ", type=" + visitType

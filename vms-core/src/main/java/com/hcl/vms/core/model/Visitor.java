@@ -10,9 +10,8 @@ import java.util.Objects;
  * Represents a workplace/campus visitor profile including masked PII handling
  * and NFR-P1 30-day ID image retention tracking.
  */
-public class Visitor {
+public class Visitor extends BaseEntity {
 
-    private final long id;
     private String fullName;
     private String email;
     private String phone;
@@ -21,7 +20,6 @@ public class Visitor {
     private String idImagePath;
     private LocalDateTime idImageCapturedAt;
     private boolean blacklisted;
-    private final LocalDateTime createdAt;
 
     /**
      * Convenience constructor for registering a visitor without an uploaded ID image yet.
@@ -50,7 +48,7 @@ public class Visitor {
             LocalDateTime idImageCapturedAt,
             boolean blacklisted,
             LocalDateTime createdAt) {
-        this.id = ValidationSupport.requirePositiveId(id, "visitorId");
+        super(id, "visitorId", createdAt);
         this.fullName = ValidationSupport.requireNonBlank(fullName, "fullName", Constants.MAX_NAME_LENGTH);
         this.email = ValidationSupport.requireValidEmail(email);
         this.phone = ValidationSupport.requireValidPhone(phone);
@@ -58,7 +56,6 @@ public class Visitor {
         this.governmentIdNumber = validateGovernmentId(governmentIdNumber);
         setIdImageMetadata(idImagePath, idImageCapturedAt);
         this.blacklisted = blacklisted;
-        this.createdAt = ValidationSupport.requireNonNullValue(createdAt, "createdAt");
     }
 
     private String normalizeOptionalCompany(String company) {
@@ -85,10 +82,6 @@ public class Visitor {
         }
         this.idImagePath = imagePath.trim();
         this.idImageCapturedAt = capturedAt != null ? capturedAt : LocalDateTime.now();
-    }
-
-    public long getId() {
-        return id;
     }
 
     public String getFullName() {
@@ -132,15 +125,12 @@ public class Visitor {
         return blacklisted;
     }
 
-    public LocalDateTime getCreatedAt() {
-        return createdAt;
-    }
-
     public void attachIdImage(String imagePath, LocalDateTime capturedAt) {
         if (imagePath == null || imagePath.isBlank()) {
             throw new IllegalArgumentException("imagePath must not be blank");
         }
         setIdImageMetadata(imagePath, capturedAt);
+        markUpdated();
     }
 
     /**
@@ -158,20 +148,30 @@ public class Visitor {
     public void purgeIdImage() {
         this.idImagePath = null;
         this.idImageCapturedAt = null;
+        markUpdated();
     }
 
     public void updateContactInfo(String newEmail, String newPhone, String newCompany) {
         this.email = ValidationSupport.requireValidEmail(newEmail);
         this.phone = ValidationSupport.requireValidPhone(newPhone);
         this.company = normalizeOptionalCompany(newCompany);
+        markUpdated();
     }
 
     public void markBlacklisted() {
         this.blacklisted = true;
+        markUpdated();
     }
 
     public void clearBlacklist() {
         this.blacklisted = false;
+        markUpdated();
+    }
+
+    @Override
+    public String entitySummary() {
+        return "Visitor#" + getId() + " (" + fullName + ", govId=" + getMaskedGovernmentId()
+                + ", blacklisted=" + blacklisted + ")";
     }
 
     @Override
@@ -179,20 +179,20 @@ public class Visitor {
         if (this == o) {
             return true;
         }
-        if (!(o instanceof Visitor other)) {
+        if (!(o instanceof Visitor other) || !super.equals(o)) {
             return false;
         }
-        return id == other.id && Objects.equals(email, other.email);
+        return Objects.equals(email, other.email);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(id, email);
+        return Objects.hash(super.hashCode(), email);
     }
 
     @Override
     public String toString() {
-        return "Visitor{id=" + id
+        return "Visitor{id=" + getId()
                 + ", fullName='" + fullName + '\''
                 + ", company='" + company + '\''
                 + ", governmentId='" + getMaskedGovernmentId() + '\''
