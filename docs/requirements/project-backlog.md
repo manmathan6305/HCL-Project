@@ -14,7 +14,7 @@
 | BL-01 | Repository inspection, architecture ADR, user stories FR1–FR8, DoD, backlog, Maven setup | Setup / All | 3 | Day 1 | High | DONE |
 | BL-02 | Domain models (`Visitor`, `Visit`, `User`), constructors, encapsulation, `Constants` | US-01, US-02, US-10 | 3 | Day 2 | High | DONE |
 | BL-03 | `BaseEntity`, role hierarchy, `ApprovalPolicy` Strategy, overriding & overloading | US-01, US-02 | 3 | Day 3 | High | DONE |
-| BL-04 | Custom checked/unchecked exceptions, validation guards, try-with-resources | US-03, US-05 | 3 | Day 4 | High | PLANNED |
+| BL-04 | Custom checked/unchecked exceptions, validation guards, try-with-resources | US-03, US-05 | 3 | Day 4 | High | DONE |
 | BL-05 | Collections (`List`, `Set`, `Map`, `Queue`), `HashMap` vs `TreeMap`, `Comparable`/`Comparator` | US-05, US-08 | 3 | Day 5 | High | PLANNED |
 | BL-06 | `CrudRepository<T, ID>`, `InMemoryRepository`, bounded generics, wildcards, heap/stack analysis | Foundation | 3 | Day 6 | High | PLANNED |
 | BL-07 | Core Java console runner demonstrating FR1–FR8, rubric review, tag `v1.0-core-java` | US-01..US-08 | 5 | Day 7 | High | PLANNED |
