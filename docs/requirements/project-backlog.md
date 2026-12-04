@@ -17,7 +17,7 @@
 | BL-04 | Custom checked/unchecked exceptions, validation guards, try-with-resources | US-03, US-05 | 3 | Day 4 | High | DONE |
 | BL-05 | Collections (`List`, `Set`, `Map`, `Queue`), `HashMap` vs `TreeMap`, `Comparable`/`Comparator` | US-05, US-08 | 3 | Day 5 | High | DONE |
 | BL-06 | `CrudRepository<T, ID>`, `InMemoryRepository`, bounded generics, wildcards, heap/stack analysis | Foundation | 3 | Day 6 | High | DONE |
-| BL-07 | Core Java console runner demonstrating FR1–FR8, rubric review, tag `v1.0-core-java` | US-01..US-08 | 5 | Day 7 | High | PLANNED |
+| BL-07 | Core Java console runner demonstrating FR1–FR8, rubric review, tag `v1.0-core-java` | US-01..US-08 | 5 | Day 7 | High | DONE |
 
 ## Phase 2: Modern Java & MySQL (Days 8–12 | Milestone 2)
 
