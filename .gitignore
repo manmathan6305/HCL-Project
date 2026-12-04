@@ -1,0 +1,45 @@
+# Maven & Java
+target/
+*.jar
+*.war
+*.ear
+*.class
+hs_err_pid*
+.mvn/timing.properties
+.mvn/wrapper/maven-wrapper.jar
+
+# Node & Frontend
+node_modules/
+frontend/dist/
+frontend/coverage/
+frontend/.vite/
+playwright-report/
+test-results/
+
+# Secrets & Environment Files (NEVER commit real secrets)
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+*.p12
+*.jks
+
+# Local Data, Uploads & Logs
+data/
+uploads/
+logs/
+*.log
+*.h2.db
+*.mv.db
+*.trace.db
+
+# IDE & OS
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+.DS_Store
+Thumbs.db
