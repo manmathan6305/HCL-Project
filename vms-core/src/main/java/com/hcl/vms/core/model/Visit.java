@@ -13,7 +13,7 @@ import java.time.LocalDateTime;
  *
  * <p>Enforces time-window invariants, visit lifecycle state transitions, and overstay checks.
  */
-public class Visit extends BaseEntity {
+public class Visit extends BaseEntity implements Comparable<Visit> {
 
     private final long visitorId;
     private final long hostUserId;
@@ -235,6 +235,16 @@ public class Visit extends BaseEntity {
         }
         this.status = nextStatus;
         markUpdated();
+    }
+
+    @Override
+    public int compareTo(Visit other) {
+        ValidationSupport.requireNonNullValue(other, "other");
+        int startComparison = this.scheduledStart.compareTo(other.scheduledStart);
+        if (startComparison != 0) {
+            return startComparison;
+        }
+        return Long.compare(this.getId(), other.getId());
     }
 
     @Override
