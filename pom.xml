@@ -21,6 +21,7 @@
 
     <modules>
         <module>vms-core</module>
+        <module>vms-persistence</module>
     </modules>
 
     <properties>
