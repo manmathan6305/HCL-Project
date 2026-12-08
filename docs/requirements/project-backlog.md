@@ -25,7 +25,7 @@
 |------------|-----------|--------------|-------------:|------------|----------|--------|
 | BL-08 | Lambdas, Streams/Collectors, `Optional`, `java.time`, records, switch, sealed types | US-04, US-08 | 3 | Day 8 | High | DONE |
 | BL-09 | Complete ER diagram, `schema.sql`, all 10 normalized entities & constraints | Foundation | 3 | Day 9 | High | DONE |
-| BL-10 | `queries.sql` CRUD, `JOIN`, `GROUP BY/HAVING`, reporting views, indexes | US-08 | 3 | Day 10 | High | PLANNED |
+| BL-10 | `queries.sql` CRUD, `JOIN`, `GROUP BY/HAVING`, reporting views, indexes | US-08 | 3 | Day 10 | High | DONE |
 | BL-11 | Spring Data JPA entities, repositories, `@Transactional` rollback, Flyway & `seed.sql` | Foundation | 5 | Day 11 | High | PLANNED |
 | BL-12 | Database assessment, SQL/report validation, transaction verification, tag `v2.0-database` | Milestone 2 | 2 | Day 12 | High | PLANNED |
 
