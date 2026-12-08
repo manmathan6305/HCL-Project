@@ -23,7 +23,7 @@
 
 | Backlog ID | Work Item | Linked Story | Story Points | Target Day | Priority | Status |
 |------------|-----------|--------------|-------------:|------------|----------|--------|
-| BL-08 | Lambdas, Streams/Collectors, `Optional`, `java.time`, records, switch, sealed types | US-04, US-08 | 3 | Day 8 | High | PLANNED |
+| BL-08 | Lambdas, Streams/Collectors, `Optional`, `java.time`, records, switch, sealed types | US-04, US-08 | 3 | Day 8 | High | DONE |
 | BL-09 | Complete ER diagram, `schema.sql`, all 10 normalized entities & constraints | Foundation | 3 | Day 9 | High | PLANNED |
 | BL-10 | `queries.sql` CRUD, `JOIN`, `GROUP BY/HAVING`, reporting views, indexes | US-08 | 3 | Day 10 | High | PLANNED |
 | BL-11 | Spring Data JPA entities, repositories, `@Transactional` rollback, Flyway & `seed.sql` | Foundation | 5 | Day 11 | High | PLANNED |
