@@ -33,7 +33,7 @@
 
 | Backlog ID | Work Item | Linked Story | Story Points | Target Day | Priority | Status |
 |------------|-----------|--------------|-------------:|------------|----------|--------|
-| BL-13 | Layered Spring Boot architecture, profiles, API contracts | Foundation | 3 | Day 13 | High | PLANNED |
+| BL-13 | Layered Spring Boot architecture, profiles, API contracts | Foundation | 3 | Day 13 | High | DONE |
 | BL-14 | Visitor registration, visit management, host approval/rejection, PATCH & DTOs | US-01, US-02, US-10 | 5 | Day 14 | High | PLANNED |
 | BL-15 | Bean Validation, `@RestControllerAdvice`, business validators, OpenAPI/Swagger | US-01..US-03 | 3 | Day 15 | High | PLANNED |
 | BL-16 | `auth-service`: registration, login, BCrypt, JWT, refresh/logout, 4-role RBAC | US-09 | 8 | Day 16 | High | PLANNED |

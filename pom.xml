@@ -22,6 +22,7 @@
     <modules>
         <module>vms-core</module>
         <module>vms-persistence</module>
+        <module>visitor-service</module>
     </modules>
 
     <properties>
