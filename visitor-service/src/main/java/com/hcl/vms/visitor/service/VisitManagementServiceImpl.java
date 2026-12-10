@@ -1,12 +1,28 @@
 package com.hcl.vms.visitor.service;
 
+import com.hcl.vms.core.enums.VisitStatus;
+import com.hcl.vms.core.enums.VisitType;
+import com.hcl.vms.core.exception.BlacklistedVisitorException;
 import com.hcl.vms.core.exception.ResourceNotFoundException;
+import com.hcl.vms.visitor.dto.ApprovalResponse;
+import com.hcl.vms.visitor.dto.PreRegisterVisitRequest;
+import com.hcl.vms.visitor.dto.RescheduleVisitRequest;
+import com.hcl.vms.visitor.dto.VisitDecisionRequest;
 import com.hcl.vms.visitor.dto.VisitSummaryResponse;
+import com.hcl.vms.visitor.dto.VisitorSelfVisitRequest;
+import com.hcl.vms.visitor.dto.WalkInVisitRequest;
+import com.hcl.vms.visitor.entity.ApprovalEntity;
+import com.hcl.vms.visitor.entity.HostEntity;
 import com.hcl.vms.visitor.entity.VisitEntity;
+import com.hcl.vms.visitor.entity.VisitorEntity;
+import com.hcl.vms.visitor.repository.ApprovalRepository;
+import com.hcl.vms.visitor.repository.HostRepository;
 import com.hcl.vms.visitor.repository.VisitRepository;
+import com.hcl.vms.visitor.repository.VisitorRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
@@ -14,23 +30,200 @@ import java.util.List;
 public class VisitManagementServiceImpl implements VisitManagementService {
 
     private final VisitRepository visitRepository;
+    private final VisitorRepository visitorRepository;
+    private final HostRepository hostRepository;
+    private final ApprovalRepository approvalRepository;
 
-    public VisitManagementServiceImpl(VisitRepository visitRepository) {
+    public VisitManagementServiceImpl(
+            VisitRepository visitRepository,
+            VisitorRepository visitorRepository,
+            HostRepository hostRepository,
+            ApprovalRepository approvalRepository) {
         this.visitRepository = visitRepository;
+        this.visitorRepository = visitorRepository;
+        this.hostRepository = hostRepository;
+        this.approvalRepository = approvalRepository;
     }
 
     @Override
-    public List<VisitSummaryResponse> listVisits() {
+    @Transactional
+    public VisitSummaryResponse preRegisterVisit(PreRegisterVisitRequest request) {
+        HostEntity host = hostRepository.findById(request.hostId())
+                .orElseThrow(() -> new ResourceNotFoundException("Host", request.hostId()));
+        return createVisit(
+                request.visitorId(),
+                host,
+                host.getAuthUserId(),
+                VisitType.PRE_REGISTERED,
+                request.purpose(),
+                request.scheduledStart(),
+                request.scheduledEnd());
+    }
+
+    @Override
+    @Transactional
+    public VisitSummaryResponse registerWalkInVisit(WalkInVisitRequest request) {
+        HostEntity host = hostRepository.findById(request.hostId())
+                .orElseThrow(() -> new ResourceNotFoundException("Host", request.hostId()));
+        return createVisit(
+                request.visitorId(),
+                host,
+                request.securityUserId(),
+                VisitType.WALK_IN,
+                request.purpose(),
+                request.scheduledStart(),
+                request.scheduledEnd());
+    }
+
+    @Override
+    @Transactional
+    public VisitSummaryResponse submitVisitorRequest(VisitorSelfVisitRequest request) {
+        HostEntity host = hostRepository.findById(request.hostId())
+                .orElseThrow(() -> new ResourceNotFoundException("Host", request.hostId()));
+        return createVisit(
+                request.visitorId(),
+                host,
+                request.creatorUserId(),
+                VisitType.PRE_REGISTERED,
+                request.purpose(),
+                request.scheduledStart(),
+                request.scheduledEnd());
+    }
+
+    @Override
+    public List<VisitSummaryResponse> listVisits(VisitStatus status, Long hostId, Long visitorId) {
         return visitRepository.findAllWithDetails().stream()
+                .filter(v -> status == null || v.getStatus() == status)
+                .filter(v -> hostId == null || v.getHost().getId().equals(hostId))
+                .filter(v -> visitorId == null || v.getVisitor().getId().equals(visitorId))
                 .map(this::toSummaryResponse)
                 .toList();
     }
 
     @Override
     public VisitSummaryResponse getVisitById(Long visitId) {
-        VisitEntity visit = visitRepository.findById(visitId)
+        VisitEntity visit = visitRepository.findByIdWithDetails(visitId)
                 .orElseThrow(() -> new ResourceNotFoundException("Visit", visitId));
         return toSummaryResponse(visit);
+    }
+
+    @Override
+    @Transactional
+    public VisitSummaryResponse rescheduleVisit(Long visitId, RescheduleVisitRequest request) {
+        VisitEntity visit = visitRepository.findByIdWithDetails(visitId)
+                .orElseThrow(() -> new ResourceNotFoundException("Visit", visitId));
+        if (visit.getStatus() != VisitStatus.PENDING) {
+            throw new IllegalStateException("Only PENDING visits can be rescheduled");
+        }
+        validateScheduleWindow(request.scheduledStart(), request.scheduledEnd());
+        visit.setScheduledStart(request.scheduledStart());
+        visit.setScheduledEnd(request.scheduledEnd());
+        return toSummaryResponse(visitRepository.save(visit));
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public VisitSummaryResponse approveVisit(Long visitId, VisitDecisionRequest request)
+            throws BlacklistedVisitorException {
+        VisitEntity visit = visitRepository.findByIdWithDetails(visitId)
+                .orElseThrow(() -> new ResourceNotFoundException("Visit", visitId));
+        if (visit.getVisitor().isBlacklisted()) {
+            throw new BlacklistedVisitorException(
+                    visit.getVisitor().getId(),
+                    "Visitor is blacklisted and cannot be approved (FR3)");
+        }
+        return recordDecision(visit, VisitStatus.APPROVED, "APPROVED", request);
+    }
+
+    @Override
+    @Transactional
+    public VisitSummaryResponse rejectVisit(Long visitId, VisitDecisionRequest request) {
+        VisitEntity visit = visitRepository.findByIdWithDetails(visitId)
+                .orElseThrow(() -> new ResourceNotFoundException("Visit", visitId));
+        return recordDecision(visit, VisitStatus.REJECTED, "REJECTED", request);
+    }
+
+    @Override
+    @Transactional
+    public VisitSummaryResponse cancelVisit(Long visitId) {
+        VisitEntity visit = visitRepository.findByIdWithDetails(visitId)
+                .orElseThrow(() -> new ResourceNotFoundException("Visit", visitId));
+        if (!visit.getStatus().canTransitionTo(VisitStatus.CANCELLED)) {
+            throw new IllegalStateException("Cannot cancel visit in status: " + visit.getStatus());
+        }
+        visit.setStatus(VisitStatus.CANCELLED);
+        return toSummaryResponse(visitRepository.save(visit));
+    }
+
+    @Override
+    public List<ApprovalResponse> getApprovalsForVisit(Long visitId) {
+        if (!visitRepository.existsById(visitId)) {
+            throw new ResourceNotFoundException("Visit", visitId);
+        }
+        return approvalRepository.findByVisitIdOrderByDecidedAtDesc(visitId).stream()
+                .map(a -> new ApprovalResponse(
+                        a.getId(),
+                        a.getVisit().getId(),
+                        a.getApproverUserId(),
+                        a.getDecision(),
+                        a.isBlacklistChecked(),
+                        a.getRemarks(),
+                        a.getDecidedAt()))
+                .toList();
+    }
+
+    private VisitSummaryResponse createVisit(
+            Long visitorId,
+            HostEntity host,
+            Long createdByUserId,
+            VisitType visitType,
+            String purpose,
+            LocalDateTime scheduledStart,
+            LocalDateTime scheduledEnd) {
+        VisitorEntity visitor = visitorRepository.findById(visitorId)
+                .orElseThrow(() -> new ResourceNotFoundException("Visitor", visitorId));
+        validateScheduleWindow(scheduledStart, scheduledEnd);
+
+        VisitEntity visit = new VisitEntity();
+        visit.setVisitor(visitor);
+        visit.setHost(host);
+        visit.setCreatedByUserId(createdByUserId);
+        visit.setVisitType(visitType);
+        visit.setStatus(VisitStatus.PENDING);
+        visit.setPurpose(purpose.trim());
+        visit.setScheduledStart(scheduledStart);
+        visit.setScheduledEnd(scheduledEnd);
+
+        return toSummaryResponse(visitRepository.save(visit));
+    }
+
+    private VisitSummaryResponse recordDecision(
+            VisitEntity visit,
+            VisitStatus nextStatus,
+            String decisionLabel,
+            VisitDecisionRequest request) {
+        if (!visit.getStatus().canTransitionTo(nextStatus)) {
+            throw new IllegalStateException(
+                    "Invalid visit transition from " + visit.getStatus() + " to " + nextStatus);
+        }
+        visit.setStatus(nextStatus);
+        VisitEntity savedVisit = visitRepository.save(visit);
+
+        ApprovalEntity approval = new ApprovalEntity();
+        approval.setVisit(savedVisit);
+        approval.setApproverUserId(request.approverUserId());
+        approval.setDecision(decisionLabel);
+        approval.setBlacklistChecked(true);
+        approval.setRemarks(request.remarks());
+        approvalRepository.save(approval);
+
+        return toSummaryResponse(savedVisit);
+    }
+
+    private void validateScheduleWindow(LocalDateTime start, LocalDateTime end) {
+        if (start == null || end == null || !end.isAfter(start)) {
+            throw new IllegalArgumentException("scheduledEnd must be strictly after scheduledStart");
+        }
     }
 
     private VisitSummaryResponse toSummaryResponse(VisitEntity visit) {
