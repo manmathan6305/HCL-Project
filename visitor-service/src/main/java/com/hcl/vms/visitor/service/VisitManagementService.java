@@ -2,6 +2,7 @@ package com.hcl.vms.visitor.service;
 
 import com.hcl.vms.core.enums.VisitStatus;
 import com.hcl.vms.core.exception.BlacklistedVisitorException;
+import com.hcl.vms.core.exception.InvalidVisitRequestException;
 import com.hcl.vms.visitor.dto.ApprovalResponse;
 import com.hcl.vms.visitor.dto.PreRegisterVisitRequest;
 import com.hcl.vms.visitor.dto.RescheduleVisitRequest;
@@ -14,17 +15,18 @@ import java.util.List;
 
 public interface VisitManagementService {
 
-    VisitSummaryResponse preRegisterVisit(PreRegisterVisitRequest request);
+    VisitSummaryResponse preRegisterVisit(PreRegisterVisitRequest request) throws InvalidVisitRequestException;
 
-    VisitSummaryResponse registerWalkInVisit(WalkInVisitRequest request);
+    VisitSummaryResponse registerWalkInVisit(WalkInVisitRequest request) throws InvalidVisitRequestException;
 
-    VisitSummaryResponse submitVisitorRequest(VisitorSelfVisitRequest request);
+    VisitSummaryResponse submitVisitorRequest(VisitorSelfVisitRequest request) throws InvalidVisitRequestException;
 
     List<VisitSummaryResponse> listVisits(VisitStatus status, Long hostId, Long visitorId);
 
     VisitSummaryResponse getVisitById(Long visitId);
 
-    VisitSummaryResponse rescheduleVisit(Long visitId, RescheduleVisitRequest request);
+    VisitSummaryResponse rescheduleVisit(Long visitId, RescheduleVisitRequest request)
+            throws InvalidVisitRequestException;
 
     VisitSummaryResponse approveVisit(Long visitId, VisitDecisionRequest request) throws BlacklistedVisitorException;
 

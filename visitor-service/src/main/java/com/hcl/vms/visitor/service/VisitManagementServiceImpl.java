@@ -3,6 +3,7 @@ package com.hcl.vms.visitor.service;
 import com.hcl.vms.core.enums.VisitStatus;
 import com.hcl.vms.core.enums.VisitType;
 import com.hcl.vms.core.exception.BlacklistedVisitorException;
+import com.hcl.vms.core.exception.InvalidVisitRequestException;
 import com.hcl.vms.core.exception.ResourceNotFoundException;
 import com.hcl.vms.visitor.dto.ApprovalResponse;
 import com.hcl.vms.visitor.dto.PreRegisterVisitRequest;
@@ -19,6 +20,7 @@ import com.hcl.vms.visitor.repository.ApprovalRepository;
 import com.hcl.vms.visitor.repository.HostRepository;
 import com.hcl.vms.visitor.repository.VisitRepository;
 import com.hcl.vms.visitor.repository.VisitorRepository;
+import com.hcl.vms.visitor.validation.VisitBusinessValidator;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,21 +35,25 @@ public class VisitManagementServiceImpl implements VisitManagementService {
     private final VisitorRepository visitorRepository;
     private final HostRepository hostRepository;
     private final ApprovalRepository approvalRepository;
+    private final VisitBusinessValidator businessValidator;
 
     public VisitManagementServiceImpl(
             VisitRepository visitRepository,
             VisitorRepository visitorRepository,
             HostRepository hostRepository,
-            ApprovalRepository approvalRepository) {
+            ApprovalRepository approvalRepository,
+            VisitBusinessValidator businessValidator) {
         this.visitRepository = visitRepository;
         this.visitorRepository = visitorRepository;
         this.hostRepository = hostRepository;
         this.approvalRepository = approvalRepository;
+        this.businessValidator = businessValidator;
     }
 
     @Override
-    @Transactional
-    public VisitSummaryResponse preRegisterVisit(PreRegisterVisitRequest request) {
+    @Transactional(rollbackFor = Exception.class)
+    public VisitSummaryResponse preRegisterVisit(PreRegisterVisitRequest request)
+            throws InvalidVisitRequestException {
         HostEntity host = hostRepository.findById(request.hostId())
                 .orElseThrow(() -> new ResourceNotFoundException("Host", request.hostId()));
         return createVisit(
@@ -61,8 +67,9 @@ public class VisitManagementServiceImpl implements VisitManagementService {
     }
 
     @Override
-    @Transactional
-    public VisitSummaryResponse registerWalkInVisit(WalkInVisitRequest request) {
+    @Transactional(rollbackFor = Exception.class)
+    public VisitSummaryResponse registerWalkInVisit(WalkInVisitRequest request)
+            throws InvalidVisitRequestException {
         HostEntity host = hostRepository.findById(request.hostId())
                 .orElseThrow(() -> new ResourceNotFoundException("Host", request.hostId()));
         return createVisit(
@@ -76,8 +83,9 @@ public class VisitManagementServiceImpl implements VisitManagementService {
     }
 
     @Override
-    @Transactional
-    public VisitSummaryResponse submitVisitorRequest(VisitorSelfVisitRequest request) {
+    @Transactional(rollbackFor = Exception.class)
+    public VisitSummaryResponse submitVisitorRequest(VisitorSelfVisitRequest request)
+            throws InvalidVisitRequestException {
         HostEntity host = hostRepository.findById(request.hostId())
                 .orElseThrow(() -> new ResourceNotFoundException("Host", request.hostId()));
         return createVisit(
@@ -108,14 +116,17 @@ public class VisitManagementServiceImpl implements VisitManagementService {
     }
 
     @Override
-    @Transactional
-    public VisitSummaryResponse rescheduleVisit(Long visitId, RescheduleVisitRequest request) {
+    @Transactional(rollbackFor = Exception.class)
+    public VisitSummaryResponse rescheduleVisit(Long visitId, RescheduleVisitRequest request)
+            throws InvalidVisitRequestException {
         VisitEntity visit = visitRepository.findByIdWithDetails(visitId)
                 .orElseThrow(() -> new ResourceNotFoundException("Visit", visitId));
         if (visit.getStatus() != VisitStatus.PENDING) {
             throw new IllegalStateException("Only PENDING visits can be rescheduled");
         }
         validateScheduleWindow(request.scheduledStart(), request.scheduledEnd());
+        businessValidator.validateNoOverlappingActiveVisit(
+                visit.getVisitor().getId(), request.scheduledStart(), request.scheduledEnd(), visitId);
         visit.setScheduledStart(request.scheduledStart());
         visit.setScheduledEnd(request.scheduledEnd());
         return toSummaryResponse(visitRepository.save(visit));
@@ -127,11 +138,7 @@ public class VisitManagementServiceImpl implements VisitManagementService {
             throws BlacklistedVisitorException {
         VisitEntity visit = visitRepository.findByIdWithDetails(visitId)
                 .orElseThrow(() -> new ResourceNotFoundException("Visit", visitId));
-        if (visit.getVisitor().isBlacklisted()) {
-            throw new BlacklistedVisitorException(
-                    visit.getVisitor().getId(),
-                    "Visitor is blacklisted and cannot be approved (FR3)");
-        }
+        businessValidator.validateVisitorNotBlacklisted(visit.getVisitor());
         return recordDecision(visit, VisitStatus.APPROVED, "APPROVED", request);
     }
 
@@ -179,10 +186,12 @@ public class VisitManagementServiceImpl implements VisitManagementService {
             VisitType visitType,
             String purpose,
             LocalDateTime scheduledStart,
-            LocalDateTime scheduledEnd) {
+            LocalDateTime scheduledEnd) throws InvalidVisitRequestException {
+        businessValidator.validateHostAvailable(host);
         VisitorEntity visitor = visitorRepository.findById(visitorId)
                 .orElseThrow(() -> new ResourceNotFoundException("Visitor", visitorId));
         validateScheduleWindow(scheduledStart, scheduledEnd);
+        businessValidator.validateNoOverlappingActiveVisit(visitorId, scheduledStart, scheduledEnd, null);
 
         VisitEntity visit = new VisitEntity();
         visit.setVisitor(visitor);

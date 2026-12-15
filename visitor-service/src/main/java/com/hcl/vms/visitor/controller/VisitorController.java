@@ -4,6 +4,11 @@ import com.hcl.vms.visitor.dto.RegisterVisitorRequest;
 import com.hcl.vms.visitor.dto.UpdateVisitorRequest;
 import com.hcl.vms.visitor.dto.VisitorSummaryResponse;
 import com.hcl.vms.visitor.service.VisitorDirectoryService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,6 +24,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/visitors")
+@Tag(name = "Visitors", description = "Visitor registration, profile search, and updates")
 public class VisitorController {
 
     private final VisitorDirectoryService visitorDirectoryService;
@@ -28,27 +34,44 @@ public class VisitorController {
     }
 
     @PostMapping
+    @Operation(summary = "Register a new visitor profile")
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Visitor registered"),
+            @ApiResponse(responseCode = "400", description = "Validation error or duplicate email")
+    })
     public ResponseEntity<VisitorSummaryResponse> registerVisitor(
-            @RequestBody RegisterVisitorRequest request) {
+            @Valid @RequestBody RegisterVisitorRequest request) {
         VisitorSummaryResponse created = visitorDirectoryService.registerVisitor(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
     @GetMapping
+    @Operation(summary = "List or search visitors by name or email")
     public ResponseEntity<List<VisitorSummaryResponse>> listOrSearchVisitors(
             @RequestParam(name = "query", required = false) String query) {
         return ResponseEntity.ok(visitorDirectoryService.searchVisitors(query));
     }
 
     @GetMapping("/{id}")
+    @Operation(summary = "Get a masked visitor summary by ID")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Visitor found"),
+            @ApiResponse(responseCode = "404", description = "Visitor not found")
+    })
     public ResponseEntity<VisitorSummaryResponse> getVisitor(@PathVariable("id") Long id) {
         return ResponseEntity.ok(visitorDirectoryService.getVisitorById(id));
     }
 
     @PutMapping("/{id}")
+    @Operation(summary = "Update visitor contact details")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Visitor updated"),
+            @ApiResponse(responseCode = "400", description = "Validation error"),
+            @ApiResponse(responseCode = "404", description = "Visitor not found")
+    })
     public ResponseEntity<VisitorSummaryResponse> updateVisitor(
             @PathVariable("id") Long id,
-            @RequestBody UpdateVisitorRequest request) {
+            @Valid @RequestBody UpdateVisitorRequest request) {
         return ResponseEntity.ok(visitorDirectoryService.updateVisitor(id, request));
     }
 }

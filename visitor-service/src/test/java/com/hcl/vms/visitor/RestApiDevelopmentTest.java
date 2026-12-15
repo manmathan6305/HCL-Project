@@ -166,7 +166,7 @@ class RestApiDevelopmentTest {
     }
 
     @Test
-    void shouldBlockBlacklistedVisitorApproval() {
+    void shouldBlockBlacklistedVisitorApproval() throws Exception {
         VisitorEntity blacklisted = visitorRepository.findById(2L).orElseThrow();
         blacklisted.setBlacklisted(true);
         visitorRepository.saveAndFlush(blacklisted);
@@ -181,3 +181,4 @@ class RestApiDevelopmentTest {
                 () -> visitManagementService.approveVisit(visitId, new VisitDecisionRequest(3L, "Attempt")));
     }
 }
+
