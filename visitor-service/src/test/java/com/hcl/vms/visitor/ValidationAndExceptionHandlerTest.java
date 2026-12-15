@@ -54,6 +54,7 @@ class ValidationAndExceptionHandlerTest {
                 "", "not-an-email", "123", "Org", "AB", null);
 
         mockMvc.perform(post("/api/v1/visitors")
+                        .header("Authorization", TestJwtHelper.securityBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(invalidVisitor)))
                 .andExpect(status().isBadRequest())
@@ -66,6 +67,7 @@ class ValidationAndExceptionHandlerTest {
                 1L, 1L, "Too short", start, start.plusMinutes(5));
 
         mockMvc.perform(post("/api/v1/visits/pre-register")
+                        .header("Authorization", TestJwtHelper.hostBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(tooShortWindow)))
                 .andExpect(status().isBadRequest())
@@ -76,7 +78,8 @@ class ValidationAndExceptionHandlerTest {
 
     @Test
     void shouldReturn404And409ForMissingRecordsBlacklistAndInvalidState() throws Exception {
-        mockMvc.perform(get("/api/v1/visitors/99999"))
+        mockMvc.perform(get("/api/v1/visitors/99999")
+                        .header("Authorization", TestJwtHelper.securityBearer()))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status", is(404)))
                 .andExpect(jsonPath("$.errorCode", is("VMS-NOT-FOUND-404")));
@@ -90,6 +93,7 @@ class ValidationAndExceptionHandlerTest {
         PreRegisterVisitRequest preReg = new PreRegisterVisitRequest(
                 2L, 1L, "Blacklist HTTP test", start, start.plusHours(1));
         String created = mockMvc.perform(post("/api/v1/visits/pre-register")
+                        .header("Authorization", TestJwtHelper.hostBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(preReg)))
                 .andExpect(status().isCreated())
@@ -97,6 +101,7 @@ class ValidationAndExceptionHandlerTest {
         long visitId = objectMapper.readTree(created).get("id").asLong();
 
         mockMvc.perform(post("/api/v1/visits/{id}/approve", visitId)
+                        .header("Authorization", TestJwtHelper.hostBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new VisitDecisionRequest(3L, "Approve"))))
                 .andExpect(status().isConflict())
@@ -107,6 +112,7 @@ class ValidationAndExceptionHandlerTest {
         PreRegisterVisitRequest overlapping = new PreRegisterVisitRequest(
                 2L, 1L, "Overlapping window", start.plusMinutes(30), start.plusHours(2));
         mockMvc.perform(post("/api/v1/visits/pre-register")
+                        .header("Authorization", TestJwtHelper.hostBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(overlapping)))
                 .andExpect(status().isBadRequest())
@@ -119,6 +125,7 @@ class ValidationAndExceptionHandlerTest {
         PreRegisterVisitRequest hostBusy = new PreRegisterVisitRequest(
                 1L, 1L, "Host unavailable", start.plusDays(2), start.plusDays(2).plusHours(1));
         mockMvc.perform(post("/api/v1/visits/pre-register")
+                        .header("Authorization", TestJwtHelper.hostBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(hostBusy)))
                 .andExpect(status().isBadRequest())
@@ -126,11 +133,13 @@ class ValidationAndExceptionHandlerTest {
 
         // Illegal state transition (409) after rejecting visit
         mockMvc.perform(post("/api/v1/visits/{id}/reject", visitId)
+                        .header("Authorization", TestJwtHelper.hostBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new VisitDecisionRequest(3L, "Rejected"))))
                 .andExpect(status().isOk());
 
         mockMvc.perform(patch("/api/v1/visits/{id}/schedule", visitId)
+                        .header("Authorization", TestJwtHelper.hostBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
                                 new RescheduleVisitRequest(start.plusDays(3), start.plusDays(3).plusHours(1)))))

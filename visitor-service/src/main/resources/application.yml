@@ -21,6 +21,8 @@ management:
         include: health,info,metrics
 
 vms:
+  jwt:
+    secret: ${JWT_SECRET:}
   visitor:
     id-retention-days: 30
     default-page-size: 20

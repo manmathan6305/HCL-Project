@@ -36,12 +36,14 @@ class VisitorArchitectureContextTest {
 
     @Test
     void shouldWireLayeredControllerServiceRepositoryForVisitorsAndVisits() throws Exception {
-        mockMvc.perform(get("/api/v1/visitors"))
+        mockMvc.perform(get("/api/v1/visitors")
+                        .header("Authorization", TestJwtHelper.securityBearer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(2)))
                 .andExpect(jsonPath("$[0].maskedGovernmentId", is("****1234")));
 
-        mockMvc.perform(get("/api/v1/visits"))
+        mockMvc.perform(get("/api/v1/visits")
+                        .header("Authorization", TestJwtHelper.securityBearer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].visitType", is("PRE_REGISTERED")))

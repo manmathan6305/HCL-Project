@@ -11,6 +11,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -34,6 +35,7 @@ public class VisitorController {
     }
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'SECURITY', 'HOST', 'VISITOR')")
     @Operation(summary = "Register a new visitor profile")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Visitor registered"),
@@ -46,6 +48,7 @@ public class VisitorController {
     }
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'SECURITY', 'HOST')")
     @Operation(summary = "List or search visitors by name or email")
     public ResponseEntity<List<VisitorSummaryResponse>> listOrSearchVisitors(
             @RequestParam(name = "query", required = false) String query) {
@@ -53,6 +56,7 @@ public class VisitorController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SECURITY', 'HOST', 'VISITOR')")
     @Operation(summary = "Get a masked visitor summary by ID")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Visitor found"),
@@ -63,6 +67,7 @@ public class VisitorController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SECURITY', 'VISITOR')")
     @Operation(summary = "Update visitor contact details")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Visitor updated"),

@@ -1,10 +1,12 @@
 package com.hcl.vms.visitor.service;
 
+import com.hcl.vms.core.enums.UserRole;
 import com.hcl.vms.core.enums.VisitStatus;
 import com.hcl.vms.core.enums.VisitType;
 import com.hcl.vms.core.exception.BlacklistedVisitorException;
 import com.hcl.vms.core.exception.InvalidVisitRequestException;
 import com.hcl.vms.core.exception.ResourceNotFoundException;
+import com.hcl.vms.core.exception.UnauthorizedOperationException;
 import com.hcl.vms.visitor.dto.ApprovalResponse;
 import com.hcl.vms.visitor.dto.PreRegisterVisitRequest;
 import com.hcl.vms.visitor.dto.RescheduleVisitRequest;
@@ -20,12 +22,16 @@ import com.hcl.vms.visitor.repository.ApprovalRepository;
 import com.hcl.vms.visitor.repository.HostRepository;
 import com.hcl.vms.visitor.repository.VisitRepository;
 import com.hcl.vms.visitor.repository.VisitorRepository;
+import com.hcl.vms.visitor.security.VmsAuthenticatedUser;
 import com.hcl.vms.visitor.validation.VisitBusinessValidator;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 @Transactional(readOnly = true)
@@ -56,6 +62,7 @@ public class VisitManagementServiceImpl implements VisitManagementService {
             throws InvalidVisitRequestException {
         HostEntity host = hostRepository.findById(request.hostId())
                 .orElseThrow(() -> new ResourceNotFoundException("Host", request.hostId()));
+        assertHostOwnershipIfHostRole(host);
         return createVisit(
                 request.visitorId(),
                 host,
@@ -100,10 +107,12 @@ public class VisitManagementServiceImpl implements VisitManagementService {
 
     @Override
     public List<VisitSummaryResponse> listVisits(VisitStatus status, Long hostId, Long visitorId) {
+        Optional<VmsAuthenticatedUser> caller = currentAuthenticatedUser();
         return visitRepository.findAllWithDetails().stream()
                 .filter(v -> status == null || v.getStatus() == status)
                 .filter(v -> hostId == null || v.getHost().getId().equals(hostId))
                 .filter(v -> visitorId == null || v.getVisitor().getId().equals(visitorId))
+                .filter(v -> caller.map(u -> isVisibleToUser(v, u)).orElse(true))
                 .map(this::toSummaryResponse)
                 .toList();
     }
@@ -112,6 +121,7 @@ public class VisitManagementServiceImpl implements VisitManagementService {
     public VisitSummaryResponse getVisitById(Long visitId) {
         VisitEntity visit = visitRepository.findByIdWithDetails(visitId)
                 .orElseThrow(() -> new ResourceNotFoundException("Visit", visitId));
+        assertCanViewOrCancelVisit(visit);
         return toSummaryResponse(visit);
     }
 
@@ -121,6 +131,7 @@ public class VisitManagementServiceImpl implements VisitManagementService {
             throws InvalidVisitRequestException {
         VisitEntity visit = visitRepository.findByIdWithDetails(visitId)
                 .orElseThrow(() -> new ResourceNotFoundException("Visit", visitId));
+        assertHostOwnershipIfHostRole(visit.getHost());
         if (visit.getStatus() != VisitStatus.PENDING) {
             throw new IllegalStateException("Only PENDING visits can be rescheduled");
         }
@@ -138,6 +149,7 @@ public class VisitManagementServiceImpl implements VisitManagementService {
             throws BlacklistedVisitorException {
         VisitEntity visit = visitRepository.findByIdWithDetails(visitId)
                 .orElseThrow(() -> new ResourceNotFoundException("Visit", visitId));
+        assertHostOwnershipIfHostRole(visit.getHost());
         businessValidator.validateVisitorNotBlacklisted(visit.getVisitor());
         return recordDecision(visit, VisitStatus.APPROVED, "APPROVED", request);
     }
@@ -147,6 +159,7 @@ public class VisitManagementServiceImpl implements VisitManagementService {
     public VisitSummaryResponse rejectVisit(Long visitId, VisitDecisionRequest request) {
         VisitEntity visit = visitRepository.findByIdWithDetails(visitId)
                 .orElseThrow(() -> new ResourceNotFoundException("Visit", visitId));
+        assertHostOwnershipIfHostRole(visit.getHost());
         return recordDecision(visit, VisitStatus.REJECTED, "REJECTED", request);
     }
 
@@ -155,6 +168,7 @@ public class VisitManagementServiceImpl implements VisitManagementService {
     public VisitSummaryResponse cancelVisit(Long visitId) {
         VisitEntity visit = visitRepository.findByIdWithDetails(visitId)
                 .orElseThrow(() -> new ResourceNotFoundException("Visit", visitId));
+        assertCanViewOrCancelVisit(visit);
         if (!visit.getStatus().canTransitionTo(VisitStatus.CANCELLED)) {
             throw new IllegalStateException("Cannot cancel visit in status: " + visit.getStatus());
         }
@@ -164,9 +178,9 @@ public class VisitManagementServiceImpl implements VisitManagementService {
 
     @Override
     public List<ApprovalResponse> getApprovalsForVisit(Long visitId) {
-        if (!visitRepository.existsById(visitId)) {
-            throw new ResourceNotFoundException("Visit", visitId);
-        }
+        VisitEntity visit = visitRepository.findByIdWithDetails(visitId)
+                .orElseThrow(() -> new ResourceNotFoundException("Visit", visitId));
+        assertCanViewOrCancelVisit(visit);
         return approvalRepository.findByVisitIdOrderByDecidedAtDesc(visitId).stream()
                 .map(a -> new ApprovalResponse(
                         a.getId(),
@@ -233,6 +247,40 @@ public class VisitManagementServiceImpl implements VisitManagementService {
         if (start == null || end == null || !end.isAfter(start)) {
             throw new IllegalArgumentException("scheduledEnd must be strictly after scheduledStart");
         }
+    }
+
+    private Optional<VmsAuthenticatedUser> currentAuthenticatedUser() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.getPrincipal() instanceof VmsAuthenticatedUser user) {
+            return Optional.of(user);
+        }
+        return Optional.empty();
+    }
+
+    private void assertHostOwnershipIfHostRole(HostEntity host) {
+        currentAuthenticatedUser().ifPresent(caller -> {
+            if (caller.role() == UserRole.HOST && !host.getAuthUserId().equals(caller.userId())) {
+                throw new UnauthorizedOperationException(
+                        "IDOR blocked: Host #" + caller.userId() + " cannot act for host #" + host.getAuthUserId());
+            }
+        });
+    }
+
+    private void assertCanViewOrCancelVisit(VisitEntity visit) {
+        currentAuthenticatedUser().ifPresent(caller -> {
+            if (!isVisibleToUser(visit, caller)) {
+                throw new UnauthorizedOperationException(
+                        "IDOR blocked: User #" + caller.userId() + " cannot access visit #" + visit.getId());
+            }
+        });
+    }
+
+    private boolean isVisibleToUser(VisitEntity visit, VmsAuthenticatedUser caller) {
+        return switch (caller.role()) {
+            case ADMIN, SECURITY -> true;
+            case HOST -> visit.getHost().getAuthUserId().equals(caller.userId());
+            case VISITOR -> visit.getCreatedByUserId().equals(caller.userId());
+        };
     }
 
     private VisitSummaryResponse toSummaryResponse(VisitEntity visit) {

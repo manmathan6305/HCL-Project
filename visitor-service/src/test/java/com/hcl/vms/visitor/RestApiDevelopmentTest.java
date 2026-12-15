@@ -63,6 +63,7 @@ class RestApiDevelopmentTest {
                 "uploads/ids/neha.png");
 
         String createBody = mockMvc.perform(post("/api/v1/visitors")
+                        .header("Authorization", TestJwtHelper.securityBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(registerReq)))
                 .andExpect(status().isCreated())
@@ -72,20 +73,23 @@ class RestApiDevelopmentTest {
 
         long visitorId = objectMapper.readTree(createBody).get("id").asLong();
 
-        mockMvc.perform(get("/api/v1/visitors").param("query", "Neha"))
+        mockMvc.perform(get("/api/v1/visitors").param("query", "Neha")
+                        .header("Authorization", TestJwtHelper.securityBearer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)));
 
         UpdateVisitorRequest updateReq = new UpdateVisitorRequest(
                 "Neha K. Sharma", "9876501111", "Sharma Tech");
         mockMvc.perform(put("/api/v1/visitors/{id}", visitorId)
+                        .header("Authorization", TestJwtHelper.securityBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(updateReq)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.fullName", is("Neha K. Sharma")))
                 .andExpect(jsonPath("$.company", is("Sharma Tech")));
 
-        mockMvc.perform(get("/api/v1/hosts"))
+        mockMvc.perform(get("/api/v1/hosts")
+                        .header("Authorization", TestJwtHelper.hostBearer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].employeeCode", is("EMP-103")));
     }
@@ -99,6 +103,7 @@ class RestApiDevelopmentTest {
         PreRegisterVisitRequest preReg = new PreRegisterVisitRequest(
                 1L, 1L, "Security Audit", start, end);
         String preRegJson = mockMvc.perform(post("/api/v1/visits/pre-register")
+                        .header("Authorization", TestJwtHelper.hostBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(preReg)))
                 .andExpect(status().isCreated())
@@ -110,6 +115,7 @@ class RestApiDevelopmentTest {
         RescheduleVisitRequest patchReq = new RescheduleVisitRequest(
                 start.plusHours(1), end.plusHours(1));
         mockMvc.perform(patch("/api/v1/visits/{id}/schedule", preRegId)
+                        .header("Authorization", TestJwtHelper.hostBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(patchReq)))
                 .andExpect(status().isOk())
@@ -117,12 +123,14 @@ class RestApiDevelopmentTest {
 
         VisitDecisionRequest approveReq = new VisitDecisionRequest(3L, "Verified NDA");
         mockMvc.perform(post("/api/v1/visits/{id}/approve", preRegId)
+                        .header("Authorization", TestJwtHelper.hostBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(approveReq)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status", is("APPROVED")));
 
-        mockMvc.perform(get("/api/v1/visits/{id}/approvals", preRegId))
+        mockMvc.perform(get("/api/v1/visits/{id}/approvals", preRegId)
+                        .header("Authorization", TestJwtHelper.hostBearer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].decision", is("APPROVED")))
@@ -132,6 +140,7 @@ class RestApiDevelopmentTest {
         WalkInVisitRequest walkIn = new WalkInVisitRequest(
                 2L, 1L, 2L, "Unscheduled hardware drop", start, end);
         String walkInJson = mockMvc.perform(post("/api/v1/visits/walk-in")
+                        .header("Authorization", TestJwtHelper.securityBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(walkIn)))
                 .andExpect(status().isCreated())
@@ -140,6 +149,7 @@ class RestApiDevelopmentTest {
         long walkInId = objectMapper.readTree(walkInJson).get("id").asLong();
 
         mockMvc.perform(post("/api/v1/visits/{id}/reject", walkInId)
+                        .header("Authorization", TestJwtHelper.hostBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new VisitDecisionRequest(3L, "No PO reference"))))
                 .andExpect(status().isOk())
@@ -149,6 +159,7 @@ class RestApiDevelopmentTest {
         VisitorSelfVisitRequest selfReq = new VisitorSelfVisitRequest(
                 1L, 1L, 4L, "Campus tour", start.plusDays(1), end.plusDays(1));
         String selfJson = mockMvc.perform(post("/api/v1/visits/request")
+                        .header("Authorization", TestJwtHelper.visitorBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(selfReq)))
                 .andExpect(status().isCreated())
@@ -156,11 +167,13 @@ class RestApiDevelopmentTest {
         JsonNode selfNode = objectMapper.readTree(selfJson);
         long selfVisitId = selfNode.get("id").asLong();
 
-        mockMvc.perform(patch("/api/v1/visits/{id}/cancel", selfVisitId))
+        mockMvc.perform(patch("/api/v1/visits/{id}/cancel", selfVisitId)
+                        .header("Authorization", TestJwtHelper.visitorBearer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status", is("CANCELLED")));
 
-        mockMvc.perform(get("/api/v1/visits").param("status", "CANCELLED"))
+        mockMvc.perform(get("/api/v1/visits").param("status", "CANCELLED")
+                        .header("Authorization", TestJwtHelper.adminBearer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)));
     }

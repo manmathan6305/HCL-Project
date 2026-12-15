@@ -18,6 +18,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -41,6 +42,7 @@ public class VisitController {
     }
 
     @PostMapping("/pre-register")
+    @PreAuthorize("hasAnyRole('HOST', 'ADMIN')")
     @Operation(summary = "Host pre-registers an expected visitor (FR1)")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Visit pre-registered"),
@@ -54,6 +56,7 @@ public class VisitController {
     }
 
     @PostMapping("/walk-in")
+    @PreAuthorize("hasAnyRole('SECURITY', 'ADMIN')")
     @Operation(summary = "Security registers a walk-in visitor for host approval (FR2)")
     public ResponseEntity<VisitSummaryResponse> registerWalkIn(
             @Valid @RequestBody WalkInVisitRequest request) throws InvalidVisitRequestException {
@@ -62,6 +65,7 @@ public class VisitController {
     }
 
     @PostMapping("/request")
+    @PreAuthorize("hasAnyRole('VISITOR', 'ADMIN')")
     @Operation(summary = "Visitor submits a self-service visit request")
     public ResponseEntity<VisitSummaryResponse> submitVisitorRequest(
             @Valid @RequestBody VisitorSelfVisitRequest request) throws InvalidVisitRequestException {
@@ -70,6 +74,7 @@ public class VisitController {
     }
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'SECURITY', 'HOST', 'VISITOR')")
     @Operation(summary = "List visits with optional status, hostId, or visitorId filters")
     public ResponseEntity<List<VisitSummaryResponse>> listVisits(
             @RequestParam(name = "status", required = false) VisitStatus status,
@@ -79,12 +84,14 @@ public class VisitController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SECURITY', 'HOST', 'VISITOR')")
     @Operation(summary = "Fetch visit details by ID")
     public ResponseEntity<VisitSummaryResponse> getVisit(@PathVariable("id") Long id) {
         return ResponseEntity.ok(visitManagementService.getVisitById(id));
     }
 
     @PatchMapping("/{id}/schedule")
+    @PreAuthorize("hasAnyRole('HOST', 'ADMIN')")
     @Operation(summary = "Reschedule a PENDING visit window")
     public ResponseEntity<VisitSummaryResponse> reschedule(
             @PathVariable("id") Long id,
@@ -93,6 +100,7 @@ public class VisitController {
     }
 
     @PostMapping("/{id}/approve")
+    @PreAuthorize("hasAnyRole('HOST', 'ADMIN')")
     @Operation(summary = "Approve a pending visit after blacklist verification (FR3)")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Visit approved"),
@@ -106,6 +114,7 @@ public class VisitController {
     }
 
     @PostMapping("/{id}/reject")
+    @PreAuthorize("hasAnyRole('HOST', 'ADMIN')")
     @Operation(summary = "Reject a pending visit with remarks")
     public ResponseEntity<VisitSummaryResponse> reject(
             @PathVariable("id") Long id,
@@ -114,12 +123,14 @@ public class VisitController {
     }
 
     @PatchMapping("/{id}/cancel")
+    @PreAuthorize("hasAnyRole('HOST', 'VISITOR', 'ADMIN')")
     @Operation(summary = "Cancel a PENDING or APPROVED visit")
     public ResponseEntity<VisitSummaryResponse> cancel(@PathVariable("id") Long id) {
         return ResponseEntity.ok(visitManagementService.cancelVisit(id));
     }
 
     @GetMapping("/{id}/approvals")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SECURITY', 'HOST')")
     @Operation(summary = "Retrieve nested approval audit history for a visit")
     public ResponseEntity<List<ApprovalResponse>> getApprovals(@PathVariable("id") Long id) {
         return ResponseEntity.ok(visitManagementService.getApprovalsForVisit(id));

@@ -14,6 +14,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -79,13 +80,14 @@ public class GlobalExceptionHandler {
                 List.of());
     }
 
-    @ExceptionHandler(UnauthorizedOperationException.class)
+    @ExceptionHandler({UnauthorizedOperationException.class, AccessDeniedException.class})
     public ResponseEntity<ApiErrorResponse> handleForbidden(
-            UnauthorizedOperationException ex,
+            Exception ex,
             HttpServletRequest request) {
+        String code = ex instanceof UnauthorizedOperationException uoe ? uoe.getErrorCode() : "VMS-AUTH-403";
         return buildResponse(
                 HttpStatus.FORBIDDEN,
-                ex.getErrorCode(),
+                code,
                 ex.getMessage(),
                 request.getRequestURI(),
                 List.of());

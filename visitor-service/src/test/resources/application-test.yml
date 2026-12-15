@@ -13,5 +13,7 @@ spring:
     locations: classpath:db/migration
 
 vms:
+  jwt:
+    secret: test-only-synthetic-jwt-signing-key-32bytes-minimum-2026
   visitor:
     environment-mode: test
