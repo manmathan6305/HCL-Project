@@ -9,7 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Date;
 
-final class TestJwtHelper {
+public final class TestJwtHelper {
 
     private static final String TEST_SECRET = "test-only-synthetic-jwt-signing-key-32bytes-minimum-2026";
     private static final SecretKey KEY = Keys.hmacShaKeyFor(TEST_SECRET.getBytes(StandardCharsets.UTF_8));
@@ -17,7 +17,7 @@ final class TestJwtHelper {
     private TestJwtHelper() {
     }
 
-    static String bearerToken(long userId, String email, UserRole role) {
+    public static String bearerToken(long userId, String email, UserRole role) {
         Instant now = Instant.now();
         String jwt = Jwts.builder()
                 .issuer("vms-auth-service")
@@ -32,19 +32,19 @@ final class TestJwtHelper {
         return "Bearer " + jwt;
     }
 
-    static String adminBearer() {
+    public static String adminBearer() {
         return bearerToken(1L, "admin@vms.local", UserRole.ADMIN);
     }
 
-    static String securityBearer() {
+    public static String securityBearer() {
         return bearerToken(2L, "security@vms.local", UserRole.SECURITY);
     }
 
-    static String hostBearer() {
+    public static String hostBearer() {
         return bearerToken(3L, "host@vms.local", UserRole.HOST);
     }
 
-    static String visitorBearer() {
+    public static String visitorBearer() {
         return bearerToken(4L, "visitor@vms.local", UserRole.VISITOR);
     }
 }
