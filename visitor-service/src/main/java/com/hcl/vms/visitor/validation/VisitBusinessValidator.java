@@ -4,7 +4,6 @@ import com.hcl.vms.core.enums.VisitStatus;
 import com.hcl.vms.core.exception.BlacklistedVisitorException;
 import com.hcl.vms.core.exception.InvalidVisitRequestException;
 import com.hcl.vms.visitor.entity.HostEntity;
-import com.hcl.vms.visitor.entity.VisitEntity;
 import com.hcl.vms.visitor.entity.VisitorEntity;
 import com.hcl.vms.visitor.repository.VisitRepository;
 import org.springframework.stereotype.Component;
@@ -15,7 +14,7 @@ import java.util.Set;
 
 /**
  * Custom domain business validator enforcing host availability, FR3 blacklist blocks,
- * and overlapping visit conflicts beyond syntactic Bean Validation.
+ * and indexed database overlap checks beyond syntactic Bean Validation.
  */
 @Component
 public class VisitBusinessValidator {
@@ -51,19 +50,12 @@ public class VisitBusinessValidator {
             LocalDateTime scheduledStart,
             LocalDateTime scheduledEnd,
             Long excludeVisitId) throws InvalidVisitRequestException {
-        boolean hasOverlap = visitRepository.findAllWithDetails().stream()
-                .filter(v -> v.getVisitor().getId().equals(visitorId))
-                .filter(v -> excludeVisitId == null || !v.getId().equals(excludeVisitId))
-                .filter(v -> ACTIVE_CONFLICT_STATUSES.contains(v.getStatus()))
-                .anyMatch(existing -> overlaps(existing, scheduledStart, scheduledEnd));
+        boolean hasOverlap = visitRepository.existsOverlappingActiveVisit(
+                visitorId, ACTIVE_CONFLICT_STATUSES, scheduledStart, scheduledEnd, excludeVisitId);
 
         if (hasOverlap) {
             throw new InvalidVisitRequestException(
                     "Visitor #" + visitorId + " already has an overlapping active visit in this window");
         }
-    }
-
-    private boolean overlaps(VisitEntity existing, LocalDateTime start, LocalDateTime end) {
-        return existing.getScheduledStart().isBefore(end) && start.isBefore(existing.getScheduledEnd());
     }
 }

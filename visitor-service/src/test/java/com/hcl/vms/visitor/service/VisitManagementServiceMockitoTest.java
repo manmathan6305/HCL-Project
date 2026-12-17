@@ -17,6 +17,8 @@ import com.hcl.vms.visitor.repository.ApprovalRepository;
 import com.hcl.vms.visitor.repository.HostRepository;
 import com.hcl.vms.visitor.repository.VisitRepository;
 import com.hcl.vms.visitor.repository.VisitorRepository;
+import com.hcl.vms.visitor.service.strategy.VisitApprovalStrategy;
+import com.hcl.vms.visitor.service.strategy.VisitApprovalStrategyResolver;
 import com.hcl.vms.visitor.validation.VisitBusinessValidator;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -48,6 +50,10 @@ class VisitManagementServiceMockitoTest {
     private ApprovalRepository approvalRepository;
     @Mock
     private VisitBusinessValidator businessValidator;
+    @Mock
+    private VisitApprovalStrategyResolver approvalStrategyResolver;
+    @Mock
+    private VisitApprovalStrategy approvalStrategy;
 
     @InjectMocks
     private VisitManagementServiceImpl service;
@@ -84,8 +90,10 @@ class VisitManagementServiceMockitoTest {
         pendingVisit.setScheduledEnd(end);
 
         when(visitRepository.findByIdWithDetails(50L)).thenReturn(Optional.of(pendingVisit));
+        when(approvalStrategyResolver.resolve(VisitType.PRE_REGISTERED)).thenReturn(approvalStrategy);
         VisitSummaryResponse approved = service.approveVisit(50L, new VisitDecisionRequest(3L, "OK"));
         assertEquals(VisitStatus.APPROVED, approved.status());
+        verify(approvalStrategy).validateApproval(pendingVisit, new VisitDecisionRequest(3L, "OK"));
         verify(approvalRepository).save(any(ApprovalEntity.class));
     }
 
@@ -108,6 +116,7 @@ class VisitManagementServiceMockitoTest {
         VisitEntity rejected = new VisitEntity();
         rejected.setVisitor(new VisitorEntity());
         rejected.setHost(new HostEntity());
+        rejected.setVisitType(VisitType.PRE_REGISTERED);
         rejected.setStatus(VisitStatus.REJECTED);
         when(visitRepository.findByIdWithDetails(77L)).thenReturn(Optional.of(rejected));
 
@@ -115,8 +124,9 @@ class VisitManagementServiceMockitoTest {
                 () -> service.rescheduleVisit(77L, new RescheduleVisitRequest(start, end)));
         assertThrows(IllegalStateException.class, () -> service.cancelVisit(77L));
 
+        when(approvalStrategyResolver.resolve(VisitType.PRE_REGISTERED)).thenReturn(approvalStrategy);
         doThrow(new BlacklistedVisitorException(10L, "Blacklisted"))
-                .when(businessValidator).validateVisitorNotBlacklisted(any());
+                .when(approvalStrategy).validateApproval(any(), any());
         assertThrows(BlacklistedVisitorException.class,
                 () -> service.approveVisit(77L, new VisitDecisionRequest(3L, "Blocked")));
     }

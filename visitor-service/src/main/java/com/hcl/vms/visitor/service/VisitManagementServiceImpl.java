@@ -23,6 +23,7 @@ import com.hcl.vms.visitor.repository.HostRepository;
 import com.hcl.vms.visitor.repository.VisitRepository;
 import com.hcl.vms.visitor.repository.VisitorRepository;
 import com.hcl.vms.visitor.security.VmsAuthenticatedUser;
+import com.hcl.vms.visitor.service.strategy.VisitApprovalStrategyResolver;
 import com.hcl.vms.visitor.validation.VisitBusinessValidator;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -42,18 +43,21 @@ public class VisitManagementServiceImpl implements VisitManagementService {
     private final HostRepository hostRepository;
     private final ApprovalRepository approvalRepository;
     private final VisitBusinessValidator businessValidator;
+    private final VisitApprovalStrategyResolver approvalStrategyResolver;
 
     public VisitManagementServiceImpl(
             VisitRepository visitRepository,
             VisitorRepository visitorRepository,
             HostRepository hostRepository,
             ApprovalRepository approvalRepository,
-            VisitBusinessValidator businessValidator) {
+            VisitBusinessValidator businessValidator,
+            VisitApprovalStrategyResolver approvalStrategyResolver) {
         this.visitRepository = visitRepository;
         this.visitorRepository = visitorRepository;
         this.hostRepository = hostRepository;
         this.approvalRepository = approvalRepository;
         this.businessValidator = businessValidator;
+        this.approvalStrategyResolver = approvalStrategyResolver;
     }
 
     @Override
@@ -82,7 +86,7 @@ public class VisitManagementServiceImpl implements VisitManagementService {
         return createVisit(
                 request.visitorId(),
                 host,
-                request.securityUserId(),
+                resolveActorUserId(request.securityUserId()),
                 VisitType.WALK_IN,
                 request.purpose(),
                 request.scheduledStart(),
@@ -98,7 +102,7 @@ public class VisitManagementServiceImpl implements VisitManagementService {
         return createVisit(
                 request.visitorId(),
                 host,
-                request.creatorUserId(),
+                resolveActorUserId(request.creatorUserId()),
                 VisitType.PRE_REGISTERED,
                 request.purpose(),
                 request.scheduledStart(),
@@ -150,7 +154,7 @@ public class VisitManagementServiceImpl implements VisitManagementService {
         VisitEntity visit = visitRepository.findByIdWithDetails(visitId)
                 .orElseThrow(() -> new ResourceNotFoundException("Visit", visitId));
         assertHostOwnershipIfHostRole(visit.getHost());
-        businessValidator.validateVisitorNotBlacklisted(visit.getVisitor());
+        approvalStrategyResolver.resolve(visit.getVisitType()).validateApproval(visit, request);
         return recordDecision(visit, VisitStatus.APPROVED, "APPROVED", request);
     }
 
@@ -234,7 +238,7 @@ public class VisitManagementServiceImpl implements VisitManagementService {
 
         ApprovalEntity approval = new ApprovalEntity();
         approval.setVisit(savedVisit);
-        approval.setApproverUserId(request.approverUserId());
+        approval.setApproverUserId(resolveActorUserId(request.approverUserId()));
         approval.setDecision(decisionLabel);
         approval.setBlacklistChecked(true);
         approval.setRemarks(request.remarks());
@@ -255,6 +259,13 @@ public class VisitManagementServiceImpl implements VisitManagementService {
             return Optional.of(user);
         }
         return Optional.empty();
+    }
+
+    private Long resolveActorUserId(Long fallbackUserId) {
+        return currentAuthenticatedUser()
+                .filter(caller -> caller.role() != UserRole.ADMIN)
+                .map(VmsAuthenticatedUser::userId)
+                .orElse(fallbackUserId);
     }
 
     private void assertHostOwnershipIfHostRole(HostEntity host) {

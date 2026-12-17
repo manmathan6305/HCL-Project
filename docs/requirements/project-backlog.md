@@ -38,7 +38,7 @@
 | BL-15 | Bean Validation, `@RestControllerAdvice`, business validators, OpenAPI/Swagger | US-01..US-03 | 3 | Day 15 | High | DONE |
 | BL-16 | `auth-service`: registration, login, BCrypt, JWT, refresh/logout, 4-role RBAC | US-09 | 8 | Day 16 | High | DONE |
 | BL-17 | JUnit 5, Mockito, MockMvc, Testcontainers MySQL integration tests | Quality | 5 | Day 17 | High | DONE |
-| BL-18 | SOLID refactor, Strategy/Factory/Builder, Checkstyle, JaCoCo >=70%, AI flaw in `AI-USAGE.md` | Quality | 5 | Day 18 | Medium | PLANNED |
+| BL-18 | SOLID refactor, Strategy/Factory/Builder, Checkstyle, JaCoCo >=70%, AI flaw in `AI-USAGE.md` | Quality | 5 | Day 18 | Medium | DONE |
 | BL-19 | Complete `auth-service`, `visitor-service`, `gate-service` APIs, QR/blacklist, Actuator, tag `v3.0-backend` | US-03..US-08 | 8 | Day 19 | High | PLANNED |
 
 ## Phase 4: Frontend Development (Days 20–26 | Milestone 4)
